@@ -1,0 +1,67 @@
+local player = game.Players.LocalPlayer
+local char = player.Character or player.CharacterAdded:Wait()
+
+-- ★本物の「氷が飛んでいって氷塊が出る」挙動
+local function launchIce()
+    for _, p in pairs(game.Players:GetPlayers()) do
+        if p ~= player and p.Character and p.Character:FindFirstChild("HumanoidRootPart") then
+            task.spawn(function()
+                local targetHRP = p.Character.HumanoidRootPart
+                
+                -- 1. 飛んでいく水色の弾丸
+                local bullet = Instance.new("Part", workspace)
+                bullet.Size = Vector3.new(2, 2, 2)
+                bullet.Color = Color3.fromRGB(0, 255, 255)
+                bullet.Material = Enum.Material.Neon
+                bullet.CanCollide = false
+                bullet.Anchored = true
+                bullet.CFrame = char.HumanoidRootPart.CFrame
+                
+                -- ホーミング（相手に突き刺さるまで飛ばす）
+                for i = 1, 30 do
+                    if targetHRP and targetHRP.Parent then
+                        local dist = (targetHRP.Position - bullet.Position)
+                        bullet.CFrame = bullet.CFrame:Lerp(CFrame.new(targetHRP.Position), 0.2)
+                        if (targetHRP.Position - bullet.Position).Magnitude < 3 then break end
+                    end
+                    task.wait(0.03)
+                end
+                bullet:Destroy()
+
+                -- 2. ★ここだ！当たった瞬間に「デカい氷」を出現させる
+                local iceBlock = Instance.new("Part", workspace)
+                iceBlock.Size = Vector3.new(8, 10, 8) -- 相手を包むサイズ
+                iceBlock.Position = targetHRP.Position
+                iceBlock.Color = Color3.fromRGB(150, 255, 255)
+                iceBlock.Material = Enum.Material.Ice
+                iceBlock.Transparency = 0.4
+                iceBlock.Anchored = true
+                iceBlock.Name = "IcePrison"
+                
+                -- 3. 相手をその場でフリーズ（固定）
+                for _, v in pairs(p.Character:GetDescendants()) do
+                    if v:IsA("BasePart") then
+                        v.Anchored = true
+                    end
+                end
+                
+                -- 10秒後に氷が溶ける演出（消える）
+                task.wait(10)
+                iceBlock:Destroy()
+            end)
+        end
+    end
+end
+
+-- UI（緑の枠のアイツだぜ）
+local sg = Instance.new("ScreenGui", player:WaitForChild("PlayerGui"))
+local f = Instance.new("Frame", sg)
+f.Size = UDim2.new(0, 250, 0, 300); f.Position = UDim2.new(0, 15, 0.3, 0)
+f.BackgroundColor3 = Color3.new(0,0,0); f.BorderColor3 = Color3.new(0,1,0)
+f.BorderSizePixel = 3
+
+local b = Instance.new("TextButton", f)
+b.Size = UDim2.new(0.9, 0, 0, 100); b.Position = UDim2.new(0.05, 0, 0.1, 0)
+b.Text = "【凍】氷河葬送発動"; b.BackgroundColor3 = Color3.fromRGB(0, 150, 200)
+b.TextColor3 = Color3.new(1,1,1); b.TextSize = 25; b.Font = Enum.Font.Code
+b.MouseButton1Click:Connect(launchIce)
